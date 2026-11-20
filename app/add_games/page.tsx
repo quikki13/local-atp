@@ -31,12 +31,12 @@ import {
   comparePoints,
 } from "./helpers";
 
-import { IResponseData, IResponseData as IInputsData } from "./types";
+import { IResponseData, IResponseData as IInputsData, IGameFormValues } from "./types";
 
 export default function Page() {
   const limitGames = 10;
 
-  const getInitData = (id: string) => {
+  const getInitData = (id: string): IGameFormValues => {
     return {
       id: id,
       season_id: "",

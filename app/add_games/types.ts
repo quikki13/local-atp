@@ -12,8 +12,13 @@ export interface IGamePostData {
   player1_score: string;
   player2_score: string;
   winner: string;
-  winner_points: string;
+  winner_points: number;
 }
+
+// Значения формы до отправки: winner_points ещё не вычислен и остаётся строкой
+export type IGameFormValues = Omit<IGamePostData, "winner_points"> & {
+  winner_points: string;
+};
 
 export interface IResponseData {
   seasons: ISeason[];

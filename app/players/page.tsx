@@ -1,7 +1,6 @@
 "use server";
 
-import { Button, Table, Dialog } from "@radix-ui/themes";
-import { PlusCircledIcon } from "@radix-ui/react-icons";
+import { Table } from "@radix-ui/themes";
 
 import { tableBody, skeletonBody, tableHead } from "./helpers";
 import { getPlayers } from "./api";
@@ -12,21 +11,14 @@ export default async function Page() {
 
   return (
     <main className='flex min-h-screen flex-col'>
-      <Dialog.Root>
-        <div className='flex flex-col gap-y-2 items-start shrink-0 mt-4'>
-          <Dialog.Trigger>
-            <Button variant='surface' className='cursor-pointer'>
-              <PlusCircledIcon /> Add new Player
-            </Button>
-          </Dialog.Trigger>
-
-          <Table.Root variant='surface' className='w-full'>
-            {tableHead(!players.length)}
-            <Table.Body>{!players.length ? skeletonBody() : tableBody(players)}</Table.Body>
-          </Table.Root>
-        </div>
+      <div className='flex flex-col gap-y-2 items-start shrink-0 mt-4'>
         <DialogContent />
-      </Dialog.Root>
+
+        <Table.Root variant='surface' className='w-full'>
+          {tableHead(!players.length)}
+          <Table.Body>{!players.length ? skeletonBody() : tableBody(players)}</Table.Body>
+        </Table.Root>
+      </div>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { v4 as uuidv4 } from "uuid";
+import { v4 as uuidv4, UUIDTypes } from "uuid";
 import postgres from "postgres";
 
 import { revalidatePath } from "next/cache";
@@ -14,7 +14,7 @@ import { IGamePostData } from "@/app/add_games/types";
 const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
 
 export const createTour = async (data: ITour) => {
-  const { season_id, date } = data;
+  const { season_id, date, name } = data;
   const path = URLS.tours;
   try {
     await sql`
@@ -47,7 +47,10 @@ export const createSeason = async (data: { year: string }) => {
   revalidatePath(path);
 };
 
-export const createPlayer = async (data: { name: string; email?: string }) => {
+export const createPlayer = async (data: {
+  name: string;
+  email?: string;
+}): Promise<{ success: true } | { success: false; error: string }> => {
   const { name, email } = data;
   const path = URLS.players;
   try {
@@ -55,49 +58,92 @@ export const createPlayer = async (data: { name: string; email?: string }) => {
     INSERT INTO players (id, name, email, image_url)
     VALUES (${uuidv4()}, ${name}, ${email || ""}, ${"/players/no-avatar.png"})
   `;
+    revalidatePath(path);
+    return { success: true };
   } catch (err) {
     console.error(err);
+    return { success: false, error: "Failed to add player. Please try again." };
   }
-  revalidatePath(path);
 };
 
 export const addGames = async (games: IGamePostData[]) => {
-  const path = URLS.players;
+  const path = URLS.add_games;
   try {
     await sql`insert into games ${sql(games)}
-  `;
+  `.values();
   } catch (err) {
     console.error(err);
   }
-  revalidatePath(path);
 };
 
-// export const updateSeasonTable = async (data: IndexedObject) => {
-//   const path = URLS.players;
+export const updateSeasonTable = async (data: (string | number)[][]) => {
+  try {
+    await sql`
+      insert into seasons_table (season_id, player_id, score)
+      select uuid(season_id), uuid(player_id), cast(score AS INTEGER)
+      from (values ${sql(data)}) as new_season_table_item (season_id, player_id, score)
+      on conflict (season_id, player_id) do update
+      set score = excluded.score + seasons_table.score
+      returning *
+    `.describe();
+  } catch (err) {
+    console.error(err);
+  }
+};
 
-//   const incomedData = Object.entries(data);
-//   try {
-//     await sql`update seasons_table ${sql(games)}
-//   `;
-//   } catch (err) {
-//     console.error(err);
-//   }
-//   revalidatePath(path);
-// };
+export const createUniqueSeason = async () => {
+  try {
+    await sql`
+        create unique index idx_season_player_unique
+        on seasons_table (season_id, player_id);
+    `;
+  } catch (err) {
+    console.error(err);
+  }
+};
 
-// export const updateTourTable = async (data: IndexedObject) => {
-//   const path = URLS.players;
+export const createUniqueTour = async () => {
+  try {
+    await sql`
+        create unique index idx_season_tour_player_unique
+        on tours_table (tour_id, season_id, player_id);
+    `;
+  } catch (err) {
+    console.error(err);
+  }
+};
 
-//   const incomedData = Object.entries(data);
+export const updateTourTable = async (data: (string | number)[][]) => {
+  try {
+    await sql`
+      insert into tours_table (tour_id, season_id, player_id, score)
+      select uuid(tour_id), uuid(season_id), uuid(player_id), cast(score AS INTEGER)
+      from (values ${sql(data)}) as new_tour_table_item (tour_id, season_id, player_id, score)
+      on conflict (tour_id, season_id, player_id) do update
+      set score = excluded.score + tours_table.score
+      returning *
+    `.describe();
+  } catch (err) {
+    console.error(err);
+  }
+};
 
-//   try {
-//     await sql`insert into tours_table ${sql(games)}
-//   `;
-//   } catch (err) {
-//     console.error(err);
-//   }
-//   revalidatePath(path);
-// };
+export const postFormGames = async (
+  games: IGamePostData[],
+  seasonsData: (string | number)[][],
+  toursData: (string | number)[][],
+) => {
+//   const uniqueSeasons = createUniqueSeason();
+// const uniqueTours = createUniqueTour();
+
+  const promise1 = addGames(games);
+  const promise2 = updateSeasonTable(seasonsData);
+  const promise3 = updateTourTable(toursData);
+
+  Promise.all([ promise1, promise2, promise3]).then((values) => {
+    console.log(values);
+  });
+};
 
 // const UpdateInvoice = FormSchema.omit({ id: true, date: true });
 
@@ -130,7 +176,6 @@ export const addGames = async (games: IGamePostData[]) => {
 
 // }
 
-
 interface IndexedObject {
-  [key: string | number]: number;
+  [key: string | number]: number | string;
 }

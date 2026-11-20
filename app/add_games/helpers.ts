@@ -1,6 +1,9 @@
+import { postFormGames } from "@/api/actions";
+
 import {
   BaseObject,
   ErrCollection,
+  IGameFormValues,
   IGamePostData,
   TourKey,
   SeasonKey,
@@ -10,12 +13,12 @@ import {
 // onValidateForm()
 //
 export const onValidateForm = (values: { games: BaseObject[] }) => {
-  let errors: ErrCollection = { games: [] };
+  const errors: ErrCollection = { games: [] };
 
   values.games.forEach((item, index) => {
     const excludedKeys = ["winner", "winner_points", "time"]; // поля, которые не нужно валидировать на пустоту
     // все инпуты должны быть заполнены
-    for (let key in item) {
+    for (const key in item) {
       if (!excludedKeys.includes(key) && !item[key]) {
         if (!errors.games[index]) {
           errors.games[index] = {};
@@ -49,7 +52,7 @@ export const onValidateForm = (values: { games: BaseObject[] }) => {
 //
 // onSubmit()
 //
-export const onSubmit = (values: { games: IGamePostData[] }) => {
+export const onSubmit = (values: { games: IGameFormValues[] }) => {
   const winnerPoints = 3;
 
   // [season_id, tour_id, player_id, score] - такой формат требует postgres
@@ -60,7 +63,7 @@ export const onSubmit = (values: { games: IGamePostData[] }) => {
   const toursHashMap = new Map<TourKey, number>();
   const seasonsHashMap = new Map<SeasonKey, number>();
 
-  const body = values.games.map((item) => {
+  const body: IGamePostData[] = values.games.map((item) => {
     const whoIsWinner = (): string => {
       return Number(item.player1_score) > Number(item.player2_score)
         ? item.player1
@@ -72,8 +75,8 @@ export const onSubmit = (values: { games: IGamePostData[] }) => {
     const tourKey: TourKey = `${item.season_id}-${item.tour_id}-${winner}`;
     const seasonKey: SeasonKey = `${item.season_id}-${winner}`;
 
-    let tourTableItemIndex = toursHashMap.get(tourKey); // Получаем индекс по ключу из карты
-    let seasonTableItemIndex = seasonsHashMap.get(seasonKey); // Аналогично для сезона
+    const tourTableItemIndex = toursHashMap.get(tourKey); // Получаем индекс по ключу из карты
+    const seasonTableItemIndex = seasonsHashMap.get(seasonKey); // Аналогично для сезона
 
     //
     // Формируем таблцу по турам
@@ -103,6 +106,8 @@ export const onSubmit = (values: { games: IGamePostData[] }) => {
       winner: winner,
     };
   });
+
+  postFormGames(body, seasonsTableData, toursTableData);
 
   console.log("body", body);
   console.log("toursTableData", toursTableData);
