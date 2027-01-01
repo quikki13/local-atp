@@ -2,7 +2,7 @@ import postgres from "postgres";
 
 import { IPlayer } from "./types";
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
 
 export const getPlayers = async () => {
   let data: IPlayer[] = [];

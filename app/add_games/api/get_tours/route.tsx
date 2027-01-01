@@ -4,7 +4,7 @@ import postgres from "postgres";
 
 import { ITour } from "@/app/tours/types";
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
 
 const getTours = async () => {
   const tours: ITour[] = await sql`SELECT * FROM tours;`;

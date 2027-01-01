@@ -8,7 +8,7 @@ import { ITour } from "@/app/tours/types";
 
 import { IResponseData } from '../../types';
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
 
 const getData = async () => {
   const result: IResponseData = { seasons: [], players: [], tours: {} };

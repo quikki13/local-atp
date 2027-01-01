@@ -4,7 +4,7 @@ import postgres from "postgres";
 
 import { ITourApi, ISeasonMap, ITourWithSeason } from "../types";
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
 
 const getTours = async () => {
   const result: ITourWithSeason = { tours: [], seasons: [] };

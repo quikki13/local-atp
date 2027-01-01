@@ -11,7 +11,7 @@ import { ITour } from "@/app/tours/types";
 
 import { IGamePostData } from "@/app/add_games/types";
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
 
 export const createTour = async (data: ITour) => {
   const { season_id, date, name } = data;

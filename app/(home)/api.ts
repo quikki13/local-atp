@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { IPlayer } from "@/app/players/types";
 import { IResultsTableData, IResultsTableApiData, IResult } from "./types";
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
 
 export const getSeasonsTable = async () => {
   let data: IResultsTableApiData[] = [];
