@@ -1,11 +1,12 @@
-"use server";
-
 import { Button, Table, Dialog } from "@radix-ui/themes";
 import { PlusCircledIcon } from "@radix-ui/react-icons";
 
 import { tableBody, skeletonBody, tableHead } from "./helpers";
 import { getSeasons } from "./api";
 import { DialogContent } from "./dialog";
+
+// рендер на каждый запрос: данные из БД не должны запекаться в статику на билде
+export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const { seasons } = await getSeasons();

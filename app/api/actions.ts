@@ -1,17 +1,17 @@
 "use server";
 
 import { v4 as uuidv4, UUIDTypes } from "uuid";
-import postgres from "postgres";
 
 import { revalidatePath } from "next/cache";
 
+import { createSql } from "@/app/lib/db";
 import { URLS } from "@/app/consts/common";
 
 import { ITour } from "@/app/tours/types";
 
 import { IGamePostData } from "@/app/add_games/types";
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 export const createTour = async (data: ITour) => {
   const { season_id, date, name } = data;

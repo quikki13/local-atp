@@ -1,9 +1,8 @@
-import postgres from "postgres";
-
+import { createSql } from "@/app/lib/db";
 import { IPlayer } from "@/app/players/types";
 import { IResultsTableData, IResultsTableApiData, IResult } from "./types";
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 export const getSeasonsTable = async () => {
   let data: IResultsTableApiData[] = [];

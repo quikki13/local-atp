@@ -7,6 +7,7 @@ import {
   Button,
   Select as RadixSelect,
   TextField,
+  Callout,
 } from "@radix-ui/themes";
 import { motion } from "motion/react";
 
@@ -22,7 +23,9 @@ import {
 import { v4 as uuidv4 } from "uuid";
 
 import { Select } from "@/components/Select";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { URLS } from "@/consts/common";
+import { getData } from "@/utils/common";
 
 import {
   onValidateForm,
@@ -56,23 +59,14 @@ export default function Page() {
     seasons: [],
     tours: {},
   });
-
-  const getData = () => {
-    fetch(`${URLS.add_games}${URLS.api}${URLS.get_data}`).then(
-      async (response) => {
-        // Проверяем успешность ответа
-
-        if (!response.ok) {
-          throw new Error(`Ошибка сети: ${response.status}`);
-        }
-        const data: IResponseData = await response.json();
-        setData(data);
-      },
-    );
-  };
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getData();
+    getData<IResponseData>(
+      `${URLS.add_games}${URLS.api}${URLS.get_data}`,
+      setData,
+      setError,
+    );
   }, []);
 
   const getErrorMessage = (name: string) => {
@@ -84,7 +78,13 @@ export default function Page() {
   };
 
   return (
+    <ErrorBoundary>
     <main className="flex min-h-screen flex-col">
+      {error && (
+        <Callout.Root color="ruby" className="mt-2">
+          <Callout.Text>Ошибка загрузки: {error}</Callout.Text>
+        </Callout.Root>
+      )}
       <div className="bg-green-100 w-full rounded-lg p-2 mt-2">
         На данной страничке добавляем матчи сыгранные за игровой день
       </div>
@@ -390,5 +390,6 @@ export default function Page() {
         </Formik>
       </div>
     </main>
+    </ErrorBoundary>
   );
 }

@@ -1,10 +1,9 @@
 "use server";
 
-import postgres from "postgres";
-
+import { createSql } from "@/app/lib/db";
 import { ITourApi, ISeasonMap, ITourWithSeason } from "../types";
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 const getTours = async () => {
   const result: ITourWithSeason = { tours: [], seasons: [] };

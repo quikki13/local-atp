@@ -1,8 +1,8 @@
-import postgres from "postgres";
+import { createSql } from "@/app/lib/db";
 
 import { IPlayer } from "./types";
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 export const getPlayers = async () => {
   let data: IPlayer[] = [];

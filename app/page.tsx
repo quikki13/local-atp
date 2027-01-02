@@ -1,6 +1,9 @@
 import { TournirTable } from "@/components/tournirTable";
 import { getSeasonsTable } from "@/app/(home)/api";
 
+// рендер на каждый запрос: данные из БД не должны запекаться в статику на билде
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const { seasonstable } = await getSeasonsTable();
 

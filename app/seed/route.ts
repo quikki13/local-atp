@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
-import postgres from "postgres";
 
+import { createSql } from "../lib/db";
 import {
   users,
   players,
@@ -11,7 +11,7 @@ import {
   seasons_table,
 } from "../lib/placeholder-data";
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 async function seedUsers() {
   await sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`;

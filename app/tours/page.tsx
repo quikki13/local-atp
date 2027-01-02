@@ -1,37 +1,30 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button, Table, Dialog } from "@radix-ui/themes";
+import { Button, Table, Dialog, Callout } from "@radix-ui/themes";
 import { PlusCircledIcon } from "@radix-ui/react-icons";
 
 import { DialogContent } from "./dialog";
 
 import { tableHead, tableBody, skeletonBody } from "./helpers";
 
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { URLS } from "@/consts/common";
+import { getData } from "@/utils/common";
 
 import { ITourWithSeason } from "./types";
 
 export default function Page() {
   const initdata = { tours: [], seasons: [] };
   const [data, setData] = useState<ITourWithSeason>(initdata);
-
-  const getData = () =>
-    fetch(`${URLS.tours}${URLS.api}`).then(async (response) => {
-      // Проверяем успешность ответа
-
-      if (!response.ok) {
-        throw new Error(`Ошибка сети: ${response.status}`);
-      }
-      const data: ITourWithSeason = await response.json();
-      setData(data);
-    });
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getData();
+    getData<ITourWithSeason>(`${URLS.tours}${URLS.api}`, setData, setError);
   }, []);
 
   return (
+    <ErrorBoundary>
     <main className='flex min-h-screen flex-col'>
       <Dialog.Root>
         <div className='flex flex-col gap-y-2 items-start shrink-0 mt-4'>
@@ -40,6 +33,12 @@ export default function Page() {
               <PlusCircledIcon /> Add new Tour
             </Button>
           </Dialog.Trigger>
+
+          {error && (
+            <Callout.Root color='ruby' className='w-full'>
+              <Callout.Text>Ошибка загрузки: {error}</Callout.Text>
+            </Callout.Root>
+          )}
 
           <Table.Root variant='surface' className='w-full'>
             {tableHead(!data.tours.length)}
@@ -51,5 +50,6 @@ export default function Page() {
         <DialogContent seasons={data.seasons} setToursData={setData} />
       </Dialog.Root>
     </main>
+    </ErrorBoundary>
   );
 }

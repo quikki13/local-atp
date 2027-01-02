@@ -1,14 +1,13 @@
 "use server";
 
-import postgres from "postgres";
-
+import { createSql } from "@/app/lib/db";
 import { ISeason } from "@/app/seasons/types";
 import { IPlayer } from "@/app/players/types";
 import { ITour } from "@/app/tours/types";
 
 import { IResponseData } from '../../types';
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 const getData = async () => {
   const result: IResponseData = { seasons: [], players: [], tours: {} };

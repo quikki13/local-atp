@@ -1,10 +1,9 @@
 "use server";
 
-import postgres from "postgres";
-
+import { createSql } from "@/app/lib/db";
 import { ITour } from "@/app/tours/types";
 
-const sql = postgres(process.env.POSTGRES_URL_LAYERO!, { ssl: "require" });
+const sql = createSql();
 
 const getTours = async () => {
   const tours: ITour[] = await sql`SELECT * FROM tours;`;

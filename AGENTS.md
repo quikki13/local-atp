@@ -43,8 +43,8 @@ npx tsc --noEmit   # проверка типов — ДОЛЖНА быть чи�
 ## Окружение
 
 - Файл `.env` в корне (в `.gitignore`, в репозитории отсутствует). Обязателен один ключ:
-  `POSTGRES_URL=postgres://user:password@host:5432/database`
-- Подключение везде `postgres(process.env.POSTGRES_URL!, { ssl: "require" })` — подходит для Vercel Postgres / Neon. **Не убирайте `ssl: "require"`** — без него коннект к облачным БД не поднимется.
+  `POSTGRES_URL_LAYERO=postgres://user:password@host:5432/database` (локально; на проде — эта же переменная в дашборде хостинга, Layero)
+- Подключение — только через `createSql()` из `app/lib/db.ts`: инстанс `postgres.js` со `ssl: "require"` и гвардом (переменной нет → понятная ошибка при импорте модуля, а не ECONNREFUSED на localhost:5432). **Не убирайте `ssl: "require"`** — без него коннект к облачным БД не поднимется.
 - Node.js 20+.
 - Никогда не коммить `.env` и не печатай его значения в логи/ответы.
 
@@ -69,18 +69,20 @@ app/
 │   ├── types.ts          #   IGamePostData, IGameFormValues, IResponseData, TourKey/SeasonKey
 │   └── api/              #   get_data/ (сезоны+игроки+туры по сезонам), get_tours/ — GET-роуты
 ├── seed/route.ts         # GET /seed — CREATE TABLE IF NOT EXISTS + наполнение из lib/placeholder-data.ts
-├── components/           # TournirTable, Select/ (обёртка над Radix Select), Loader/, datepicker.tsx
+├── components/           # TournirTable, Select/ (обёртка над Radix Select), Loader/, datepicker.tsx, ErrorBoundary.tsx (ошибки РЕНДЕРА; async-ошибки fetch ему недоступны — их ловит .catch у getData)
 ├── ui/                   # AtpLogo, fonts.ts, navigation/ (TabNav, "use client")
-├── lib/                  # definitions.ts (типы БД), placeholder-data.ts (тестовые данные сида)
+├── lib/                  # db.ts (createSql — единая точка подключения к БД с гвардом env), definitions.ts (типы БД), placeholder-data.ts (тестовые данные сида)
 ├── consts/common.ts      # URLS — все маршруты приложения
-└── utils/common.ts       # debounce (типизированный дженерик)
+└── utils/common.ts       # debounce (типизированный дженерик) + getData<T> (fetch-обёртка для клиентских страниц)
 ```
+
+**Статика:** серверные страницы `app/page.tsx`, `app/seasons/page.tsx`, `app/players/page.tsx` помечены `export const dynamic = "force-dynamic"` — рендерятся на каждый запрос. **Не убирайте**: без этого Next запекает их в статику на `next build`, и страницы «замораживаются» состоянием БД на момент билда (а при недоступной БД на билде — запекаются пустыми до следующего деплоя). Клиентские страницы (`tours`, `add_games`) не трогаем — их данные грузятся в браузере.
 
 ### Соглашения по данным — выдерживай их в новом коде
 
-1. **Каждый модуль с запросами создаёт свой инстанс `sql`** (5+ мест: `api/actions.ts`, `seasons/api.ts`, `players/api.ts`, `(home)/api.ts`, роуты `tours`, `add_games/api/*`, `seed/route.ts`). Это осознанный паттерн проекта, не дублирование — так сделано везде. Новые модули БД — так же.
+1. **Каждый модуль с запросами создаёт свой инстанс `sql`** через `createSql()` из `app/lib/db.ts` (8 мест: `api/actions.ts`, `seasons/api.ts`, `players/api.ts`, `(home)/api.ts`, роуты `tours`, `add_games/api/*`, `seed/route.ts`). Это осознанный паттерн проекта, не дублирование — так сделано везде. Новые модули БД — так же.
 2. **Чтение:** `await sql\`SELECT ...\`` внутри `get*` функций, обёрнутых в try/catch с `console.error`. Списочные функции возвращают объект `{ seasons }`, `{ players }` и т.п.
-3. **Запись:** только Server Actions из `app/api/actions.ts`. После записи — `revalidatePath(URLS.<раздел>)`. Клиентские страницы (`tours`, `add_games`) данные получают через **GET Route Handlers** (`fetch` в `useEffect`).
+3. **Запись:** только Server Actions из `app/api/actions.ts`. После записи — `revalidatePath(URLS.<раздел>)`. Клиентские страницы (`tours`, `add_games`) данные получают через **GET Route Handlers** — общий хелпер `getData<T>(url, setData, setError)` из `app/utils/common.ts` в `useEffect`: `getData<ITourWithSeason>(`${URLS.tours}${URLS.api}`, setData, setError)`. Ошибки хелпер отдаёт коллбэку `setError` → `<Callout color='ruby'>` (ErrorBoundary их НЕ ловит: он перехватывает лишь ошибки рендера). Клиентские страницы обёрнуты в `<ErrorBoundary>` из `app/components/ErrorBoundary.tsx` с опциональным пропом `fallback`.
 4. **Типы сущностей:** интерфейсы с префиксом `I` в `types.ts` рядом с фичей (`ISeason`, `ITour`, `IPlayer`, `IGamePostData`...). Доменные типы БД — в `app/lib/definitions.ts` (обрати внимание: там устаревшая форма `Game/Tour` с `month/day/year` — реальная схема в `seed/route.ts` использует `date VARCHAR` и `player1/player2`, доверяй схеме сида).
 5. **Очки — UPSERT с суммированием:** `INSERT ... ON CONFLICT DO UPDATE SET score = excluded.score + seasons_table.score` (в `updateSeasonTable` / `updateTourTable`). Дублей матчей в природе нет: повторная отправка формы **удвоит очки**, удаления матчей не предусмотрено. Это задокументированное поведение, а не баг — не «исправляй» молча.
 6. **Таблицы очков** (`tours_table`, `seasons_table`) сидятся без `ON CONFLICT` — повторный `/seed` на живой БД вставит дубли очков. `createUniqueSeason` / `createUniqueTour` (уникальные индексы) существуют, но вызов в `postFormGames` закомментирован.
@@ -98,7 +100,7 @@ app/
 - Русские и английские комментарии вперемешку — норма проекта. UI-надписи на английском.
 - Кавычки и форматирование НЕ унифицированы (где-то одинарные, где-то двойные). Не делай массовых правок форматирования — они засорят diff.
 - `@ts-ignore` / `@ts-expect-error` уже используются (Formik + Radix Select плохо стыкуются типами). Не удаляй без проверки, но старайся не добавлять новые без необходимости.
-- Компоненты-страницы часто помечены `"use server"` на первой строке (серверные) — держи директиву актуальной: переносишь интерактив в компонент → `"use client"`.
+- Компоненты-страницы серверные **по умолчанию** — директиву `"use server"` на них НЕ ставим: она превращает файл в модуль Server Actions, где разрешены только async-функции (любой `export const`, в т.ч. обязательный `export const dynamic = "force-dynamic"`, уронит билд). `"use server"` — только для файлов с Server Actions (`app/api/actions.ts`). Переносишь интерактив в компонент → `"use client"`.
 - Классы: Tailwind утилитами, Radix-компоненты через пропсы (`variant='surface'`, `color='ruby'`). Таблицы всегда `Table.Root variant='surface'` + skeleton-паттерн из `helpers.tsx` (`tableHead`/`tableBody`/`skeletonBody`).
 
 ## Типовой workflow для агента

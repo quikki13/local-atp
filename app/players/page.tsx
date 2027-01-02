@@ -1,10 +1,11 @@
-"use server";
-
 import { Table } from "@radix-ui/themes";
 
 import { tableBody, skeletonBody, tableHead } from "./helpers";
 import { getPlayers } from "./api";
 import { DialogContent } from "./dialog";
+
+// рендер на каждый запрос: данные из БД не должны запекаться в статику на билде
+export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const { players } = await getPlayers();

@@ -44,11 +44,11 @@ local-atp/
 │   ├── seed/route.ts           # GET /seed — создаёт таблицы и сидирует данные
 │   ├── components/             # Переиспользуемые компоненты (TournirTable, Select, Loader)
 │   ├── ui/                     # Лого, шрифты, навигация
-│   ├── lib/                    # Типы БД + тестовые данные для сида
+│   ├── lib/                    # db.ts (подключение к БД), типы БД, данные для сида
 │   ├── consts/common.ts        # URLS — константы маршрутов
 │   └── utils/common.ts         # debounce
 │
-├── .env                        # Секреты (НЕ в git): POSTGRES_URL
+├── .env                        # Секреты (НЕ в git): POSTGRES_URL_LAYERO
 ├── next.config.ts              # Почти пустой
 ├── package.json                # Зависимости и скрипты
 └── tsconfig.json               # Настройки TypeScript + алиасы путей
@@ -96,7 +96,7 @@ export default function Page() {
 }
 ```
 
-**Почему так?** Серверные компоненты быстрее и безопаснее: секрет `POSTGRES_URL` не попадает в браузер, запросы к БД идут «рядом» с ней. Но они «мертвые» — не реагируют на клики. Клиентские — живые, но не имеют доступа к БД. Поэтому в проекте смешанный подход: страница-сервер читает данные, а интерактивные куски (диалоги, формы) — клиент.
+**Почему так?** Серверные компоненты быстрее и безопаснее: секрет `POSTGRES_URL_LAYERO` не попадает в браузер, запросы к БД идут «рядом» с ней. Но они «мертвые» — не реагируют на клики. Клиентские — живые, но не имеют доступа к БД. Поэтому в проекте смешанный подход: страница-сервер читает данные, а интерактивные куски (диалоги, формы) — клиент.
 
 ### 2.2. Как страница собирается: layout → page
 
@@ -213,22 +213,23 @@ export async function GET() {                    // обработчик GET /to
 }
 ```
 
-**Кто его вызывает?** Клиентская страница `app/tours/page.tsx:19-23`:
+**Кто его вызывает?** Клиентская страница `app/tours/page.tsx` через общий хелпер `getData` из `app/utils/common.ts` (обёртка над `fetch`: кидает ошибку при `!response.ok`, парсит JSON):
 
 ```tsx
-const getData = () =>
-  fetch(`${URLS.tours}${URLS.api}`).then(async (response) => {
-    if (!response.ok) throw new Error(`Ошибка сети: ${response.status}`);
-    const data: ITourWithSeason = await response.json();
-    setData(data);                              // кладём в state → компонент перерендерится
-  });
-
-useEffect(() => { getData(); }, []);            // один раз при монтировании
+useEffect(() => {
+  getData<ITourWithSeason>(`${URLS.tours}${URLS.api}`, setData, setError);
+}, []);                                       // один раз при монтировании
 ```
+
+Тот же хелпер использует `app/add_games/page.tsx` со своим URL (`${URLS.add_games}${URLS.api}${URLS.get_data}`).
+
+> **Ошибки.** `getData` сам ловит сбои: при неуспешном ответе бросает ошибку внутрь и передаёт её текст коллбэку `setError` → страница рисует `<Callout color='ruby'>`. `setData` и `setError` — опциональные; если `setError` не передан, ошибка перебрасывается дальше (можно дочить `.catch`). ErrorBoundary тут не поможет: границы ошибок ловят только ошибки рендера, а не асинхронные. `<ErrorBoundary>` из `app/components/ErrorBoundary.tsx` оборачивает страницу и ловит ошибки уже в самом рендере (кривые данные, падение Radix/Formik-дерева).
 
 **Почему тут fetch, а не прямой вызов как в seasons?** Потому что `tours/page.tsx` — клиентский компонент (`"use client"`), а клиент не может вызвать функцию чтения БД напрямую. Значение URL склеивается из констант: `URLS.tours` (`/tours`) + `URLS.api` (`/api`) = `/tours/api` — это и есть путь к файлу `app/tours/api/route.ts`.
 
 > **Правило проекта:** чтение серверными компонентами — прямой вызов `get*` функций; чтение клиентскими — через `fetch` к `route.ts`; запись — только Server Actions из `app/api/actions.ts`.
+
+> **Нюанс со статикой:** серверные страницы (`app/page.tsx`, `seasons`, `players`) помечены `export const dynamic = "force-dynamic"`. Без этого Next на этапе `next build` запекает их в статический HTML: данные «замораживаются» моментом сборки, а если БД на билде недоступна (например, нет env-переменной) — try/catch вернёт пустой массив и страница запечётся **пустой** до следующего деплоя. Это ровно та ловушка, из-за которой после миграции на Layero страницы показывали пустые таблицы, хотя API отдавал данные.
 
 ---
 
@@ -238,16 +239,16 @@ useEffect(() => { getData(); }, []);            // один раз при мон
 
 ### 4.1. Что такое PostgreSQL здесь
 
-Это отдельная программа (база данных), которая хранит таблицы. Приложение подключается к ней по сети через строку `POSTGRES_URL` из `.env`. Драйвер `postgres` (postgres.js) даёт объект `sql`, через который шлём запросы.
+Это отдельная программа (база данных), которая хранит таблицы. Приложение подключается к ней по сети через строку `POSTGRES_URL_LAYERO` из `.env` (на проде — та же переменная из дашборда хостинга, Layero). Драйвер `postgres` (postgres.js) даёт объект `sql`, через который шлём запросы.
 
-Подключение создаётся **в каждом модуле отдельно**, например `app/seasons/api.ts:5`:
+Подключение создаётся **в каждом модуле отдельно** через `createSql()` из `app/lib/db.ts`, например `app/seasons/api.ts:5`:
 
 ```ts
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: "require" });
+const sql = createSql();
 ```
 
-- `process.env.POSTGRES_URL` — читаем секрет из `.env`.
-- `ssl: "require"` — требовать шифрованное соединение (нужно для облачных БД: Vercel, Neon).
+- внутри `app/lib/db.ts` читается `process.env.POSTGRES_URL_LAYERO`; если её нет — бросается понятная ошибка сразу при импорте модуля (иначе postgres.js молча уходит на дефолт localhost:5432 и падает с неочевидным `ECONNREFUSED`);
+- `ssl: "require"` — требовать шифрованное соединение (нужно для облачных БД: Vercel, Neon, Layero).
 
 ### 4.2. Как создаются таблицы (DDL): разбор сида
 
@@ -469,7 +470,7 @@ result = data.map((item) => {
 ```bash
 cd ~/Desktop/js/local-atp
 npm install
-echo 'POSTGRES_URL=postgres://user:pass@host:5432/db' > .env
+echo 'POSTGRES_URL_LAYERO=postgres://user:pass@host:5432/db' > .env
 npm run dev
 # в браузере: http://localhost:3000/seed  ← создаст таблицы и тестовые данные
 ```
